@@ -1,16 +1,13 @@
-Huck Hemway Song Requests v4
+Huck Hemway Song Requests v5
 
-IMPORTANT: Upload the PROJECT ROOT FOLDER to Netlify, not only the public folder.
+Fix: corrected Netlify function configuration.
 
-Folder structure:
-- netlify.toml
-- public/index.html
-- netlify/functions/songs.mjs
+netlify.toml now uses:
+[build]
+  publish = "public"
 
-The Netlify Function fetches the published Google Sheet server-side and returns JSON to the page.
-This avoids browser cross-origin restrictions.
+[functions]
+  directory = "netlify/functions"
 
-Google Sheet requirements:
-A1 = Artist
-B1 = Song
-Add/delete rows to update the public repertoire.
+Deploy from GitHub. Netlify should detect netlify/functions/songs.mjs
+and expose it at /.netlify/functions/songs.
