@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Huck Hemway — Song Requests</title>
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--text:#171717;--muted:#6b6b6b;--line:#e8e3dc;--accent:#111827}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:28px 16px 48px}
+.hero{text-align:center;padding:18px 8px 22px}
+.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:8px}
+h1{font-size:32px;margin:0 0 8px;letter-spacing:-.7px}
+.sub{margin:0;color:var(--muted);font-size:15px;line-height:1.5}
+.searchbox{position:sticky;top:0;z-index:5;background:rgba(246,243,238,.94);backdrop-filter:blur(8px);padding:8px 0 14px}
+input{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:15px 16px;font-size:16px;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.meta{display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:13px;margin:4px 2px 10px}
+.list{display:grid;gap:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center}
+.info{min-width:0;flex:1}
+.song{font-weight:750;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{color:var(--muted);font-size:14px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{border:0;border-radius:11px;padding:10px 12px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;white-space:nowrap;cursor:pointer}
+.state{text-align:center;padding:32px 12px;color:var(--muted)}
+.footer{text-align:center;margin-top:24px;color:var(--muted);font-size:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.modal.show{display:flex}
+.sheet{width:min(720px,100%);background:#fff;border-radius:22px 22px 0 0;padding:24px 18px 30px}
+.close{float:right;background:#eee;color:#222;border-radius:50%;width:34px;height:34px;padding:0}
+.sheet h2{margin:0 42px 5px 0;font-size:22px}
+.sheet .artistline{margin:0 0 18px;color:var(--muted)}
+.sheet .instruction{margin:0 0 18px;color:#444;line-height:1.5}
+.venmo{display:block;text-align:center;background:#111827;color:#fff;border-radius:13px;padding:15px;font-weight:800;text-decoration:none}
+.small{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+@media(min-width:600px){.modal{align-items:center;padding:20px}.sheet{border-radius:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+<div class="eyebrow">Huck Hemway</div>
+<h1>Request a Song</h1>
+<p class="sub">Search by song title or artist, then send your request on Venmo.</p>
+</header>
+<div class="searchbox"><input id="search" type="search" placeholder="Search songs or artists…" autocomplete="off" disabled></div>
+<div class="meta"><span id="count">Loading songs…</span><span>Tap Request to continue</span></div>
+<div id="list" class="list"></div>
+<div id="state" class="state">Loading the songbook…</div>
+<div class="footer">Song list updates from the live Google Sheet.</div>
+</div>
+
+<div id="modal" class="modal" role="dialog" aria-modal="true">
+<div class="sheet">
+<button class="close" onclick="closeModal()" aria-label="Close">×</button>
+<h2 id="modalSong"></h2>
+<p id="modalArtist" class="artistline"></p>
+<p class="instruction">Tap below to open Venmo. If the note isn't carried over automatically, add the <strong>song title</strong> to your payment note.</p>
+<a id="venmoLink" class="venmo" href="#" target="_blank" rel="noopener">Request on Venmo</a>
+<div class="small">Venmo: @huck_hemway</div>
+</div>
+</div>
+
+<script>
+const VENMO_USERNAME="huck_hemway";
+let songs=[];
+const list=document.getElementById("list"),search=document.getElementById("search"),
+count=document.getElementById("count"),state=document.getElementById("state"),modal=document.getElementById("modal");
+
+async function loadSongs(){
+  try{
+    const res=await fetch("/.netlify/functions/songs",{cache:"no-store"});
+    if(!res.ok) throw new Error("Song service unavailable");
+    const data=await res.json();
+    songs=data.songs||[];
+    if(!songs.length) throw new Error("No songs found");
+    search.disabled=false; state.style.display="none"; render();
+  }catch(err){
+    console.error(err);
+    count.textContent="Song list unavailable";
+    state.innerHTML="The song list couldn't load. Please refresh the page.";
+  }
+}
+function venmoUrl(x){
+  const note=encodeURIComponent(`Song request: ${x.song} — ${x.artist}`);
+  return `https://venmo.com/u/${VENMO_USERNAME}?txn=pay&note=${note}`;
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+  const q=search.value.trim().toLowerCase();
+  const filtered=songs.filter(x=>x.song.toLowerCase().includes(q)||x.artist.toLowerCase().includes(q));
+  list.innerHTML=filtered.map(x=>{
+    const i=songs.indexOf(x);
+    return `<div class="card"><div class="info"><div class="song">${esc(x.song)}</div><div class="artist">${esc(x.artist)}</div></div><button onclick="openModal(${i})">Request</button></div>`;
+  }).join("");
+  count.textContent=`${filtered.length} song${filtered.length===1?"":"s"}`;
+  if(!filtered.length){state.style.display="block";state.textContent="No songs found. Try another title or artist."}
+  else state.style.display="none";
+}
+function openModal(i){
+  const x=songs[i];
+  document.getElementById("modalSong").textContent=x.song;
+  document.getElementById("modalArtist").textContent=x.artist;
+  document.getElementById("venmoLink").href=venmoUrl(x);
+  modal.classList.add("show");
+}
+function closeModal(){modal.classList.remove("show")}
+modal.addEventListener("click",e=>{if(e.target===modal)closeModal()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+search.addEventListener("input",render);
+loadSongs();
+</script>
+</body>
+</html>
